@@ -25,15 +25,26 @@ export default function Layout() {
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-lg font-bold text-indigo-600">Filmes App</span>
             <nav aria-label="Principal" className="flex flex-wrap gap-1">
-              <NavLink to="/filmes" className={linkClass}>
+              <NavLink to="/filmes" end className={linkClass}>
                 Filmes
               </NavLink>
-              {/* Renderização condicional: só o admin enxerga este link.
-                  Isso é conforto visual, NÃO segurança. */}
+              <NavLink to="/favoritos" className={linkClass}>
+                Favoritos
+              </NavLink>
+              {/* Renderização condicional: só o admin enxerga estes links.
+                  Isso é conforto visual, NÃO segurança (quem protege é o RLS). */}
               {isAdmin && (
-                <NavLink to="/admin/generos" className={linkClass}>
-                  Gêneros
-                </NavLink>
+                <>
+                  <NavLink to="/admin/generos" className={linkClass}>
+                    Gêneros
+                  </NavLink>
+                  <NavLink to="/admin/filmes" className={linkClass}>
+                    Gerenciar filmes
+                  </NavLink>
+                  <NavLink to="/admin/avaliacoes" className={linkClass}>
+                    Moderação
+                  </NavLink>
+                </>
               )}
             </nav>
           </div>

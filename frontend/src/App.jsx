@@ -6,7 +6,12 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Cadastro from './pages/Cadastro'
 import Filmes from './pages/Filmes'
+import FilmeDetalhe from './pages/FilmeDetalhe'
+import Favoritos from './pages/Favoritos'
 import AdminGeneros from './pages/AdminGeneros'
+import AdminFilmes from './pages/AdminFilmes'
+import AdminFilmeForm from './pages/AdminFilmeForm'
+import AdminAvaliacoes from './pages/AdminAvaliacoes'
 import NaoEncontrada from './pages/NaoEncontrada'
 
 export default function App() {
@@ -24,10 +29,16 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/" element={<Navigate to="/filmes" replace />} />
               <Route path="/filmes" element={<Filmes />} />
+              <Route path="/filmes/:id" element={<FilmeDetalhe />} />
+              <Route path="/favoritos" element={<Favoritos />} />
 
               {/* Só admin: mais uma guarda por dentro da anterior */}
               <Route element={<RotaAdmin />}>
                 <Route path="/admin/generos" element={<AdminGeneros />} />
+                <Route path="/admin/filmes" element={<AdminFilmes />} />
+                <Route path="/admin/filmes/novo" element={<AdminFilmeForm />} />
+                <Route path="/admin/filmes/:id/editar" element={<AdminFilmeForm />} />
+                <Route path="/admin/avaliacoes" element={<AdminAvaliacoes />} />
               </Route>
             </Route>
           </Route>
