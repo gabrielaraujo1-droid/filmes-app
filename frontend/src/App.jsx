@@ -1,35 +1,41 @@
-import { useQuery } from '@tanstack/react-query'
-import { listGenres } from './services/genres'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider } from './contexts/AuthContext'
+import RotaPrivada from './routes/RotaPrivada'
+import RotaAdmin from './routes/RotaAdmin'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Cadastro from './pages/Cadastro'
+import Filmes from './pages/Filmes'
+import AdminGeneros from './pages/AdminGeneros'
+import NaoEncontrada from './pages/NaoEncontrada'
 
 export default function App() {
-  // useQuery cuida de buscar os dados e nos entrega os estados da tela
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['genres'],
-    queryFn: listGenres,
-  })
-
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="text-2xl font-bold text-indigo-600">Filmes App</h1>
+    <BrowserRouter>
+      {/* O Provider envolve as rotas: toda tela abaixo pode usar useAuth() */}
+      <AuthProvider>
+        <Routes>
+          {/* Públicas */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/cadastro" element={<Cadastro />} />
 
-      {/* Loading */}
-      {isLoading && <p className="mt-4">Carregando...</p>}
+          {/* Exigem login: RotaPrivada (guarda) > Layout (esqueleto) > página */}
+          <Route element={<RotaPrivada />}>
+            <Route element={<Layout />}>
+              <Route path="/" element={<Navigate to="/filmes" replace />} />
+              <Route path="/filmes" element={<Filmes />} />
 
-      {/* Erro, com "Tentar novamente" */}
-      {error && (
-        <div className="mt-4">
-          <p className="text-red-600">Erro: {error.message}</p>
-          <button
-            onClick={() => refetch()}
-            className="mt-2 rounded bg-indigo-600 px-3 py-1 text-white"
-          >
-            Tentar novamente
-          </button>
-        </div>
-      )}
+              {/* Só admin: mais uma guarda por dentro da anterior */}
+              <Route element={<RotaAdmin />}>
+                <Route path="/admin/generos" element={<AdminGeneros />} />
+              </Route>
+            </Route>
+          </Route>
 
-      {/* Sucesso (aqui, "vazio" também chega como lista de tamanho 0) */}
-      {data && <p className="mt-4">Conexão OK. Gêneros encontrados: {data.length}</p>}
-    </main>
+          {/* Qualquer outro endereço */}
+          <Route path="*" element={<NaoEncontrada />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
