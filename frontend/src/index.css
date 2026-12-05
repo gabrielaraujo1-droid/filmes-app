@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800;9..144,900&family=Figtree:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 /* Tokens do design (ver docs/design.md): veludo de cinema + ouro + papel de ingresso */
@@ -16,7 +16,16 @@
   --color-tinta: #2a1a14;
 }
 
-body { background: var(--color-veludo-950); color: var(--color-papel); font-family: var(--font-sans); }
+/* Vinheta de sala de cinema: brilho dourado no topo, vinho mais vivo embaixo */
+body {
+  background:
+    radial-gradient(1200px 500px at 50% -10%, rgba(224, 170, 62, 0.14), transparent 60%),
+    radial-gradient(900px 600px at 50% 110%, rgba(120, 20, 40, 0.25), transparent 60%),
+    var(--color-veludo-950);
+  background-attachment: fixed;
+  color: var(--color-papel);
+  font-family: var(--font-sans);
+}
 h1, h2, h3 { font-family: var(--font-display); }
 
 /* Única animação automática: a abertura da página */
@@ -31,6 +40,8 @@ h1, h2, h3 { font-family: var(--font-display); }
   .campo { @apply w-full rounded-lg border border-veludo-700 bg-veludo-900 px-3 py-2 text-papel transition focus:border-ouro-400 focus:outline-2 focus:outline-ouro-400/40; }
   .rotulo { @apply mb-1 block text-sm font-medium text-papel/80; }
   .painel { @apply rounded-xl border border-veludo-700 bg-veludo-900 p-5; }
+  /* Painel com mais presença: leve brilho dourado no topo, como a cortina */
+  .painel-destaque { @apply rounded-xl border border-ouro-400/40 bg-veludo-900 p-5 shadow-lg shadow-black/40; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,8 +1,10 @@
 import { supabase } from './supabase'
 
-// generos(nome) traz o nome do gênero junto (join pela chave estrangeira)
+// generos(nome) traz o nome do gênero junto (join pela chave estrangeira).
+// avaliacoes(nota) traz as notas para calcular a média já no catálogo
+// (o cartão mostra estrelas + média sem buscar filme por filme).
 export async function listMovies(idGenero) {
-  let q = supabase.from('filmes').select('*, generos(nome)').order('titulo')
+  let q = supabase.from('filmes').select('*, generos(nome), avaliacoes(nota)').order('titulo')
   if (idGenero) q = q.eq('id_genero', idGenero)
   const { data, error } = await q
   if (error) throw error

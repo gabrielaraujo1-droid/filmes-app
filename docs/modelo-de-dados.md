@@ -1,56 +1,62 @@
 # Modelo de dados
 
-Tabelas: `profiles`, `genres`, `movies`, `reviews`, `favorites`.
+Tabelas: `perfis`, `generos`, `filmes`, `avaliacoes`, `favoritos`.
 
 ```mermaid
 erDiagram
-    profiles {
-        uuid id PK
+    perfis {
+        bigint id_perfil PK
+        uuid user_id FK
         text nome
-        text role
+        text perfil
         timestamptz created_at
     }
-    genres {
-        uuid id PK
+    generos {
+        bigint id_genero PK
         text nome
+        text descricao
+        boolean ativo
     }
-    movies {
-        uuid id PK
+    filmes {
+        bigint id_filme PK
+        bigint id_genero FK
         text titulo
-        text sinopse
+        text diretor
         integer ano_lancamento
-        integer duracao_min
-        text poster_url
-        uuid genre_id FK
-        timestamptz created_at
+        integer duracao
+        text classificacao
     }
-    reviews {
-        uuid id PK
-        uuid movie_id FK
+    avaliacoes {
+        bigint id_avaliacao PK
+        bigint id_filme FK
         uuid user_id FK
         smallint nota
         text comentario
-        text status
         timestamptz created_at
     }
-    favorites {
-        uuid user_id PK, FK
-        uuid movie_id PK, FK
+    favoritos {
+        bigint id_favorito PK
+        bigint id_filme FK
+        uuid user_id FK
         timestamptz created_at
     }
 
-    genres ||--o{ movies : "classifica"
-    movies ||--o{ reviews : "recebe"
-    profiles ||--o{ reviews : "escreve"
-    profiles ||--o{ favorites : "marca"
-    movies ||--o{ favorites : "é marcado em"
+    generos ||--o{ filmes : "classifica"
+    filmes ||--o{ avaliacoes : "recebe"
+    perfis ||--o{ avaliacoes : "escreve"
+    perfis ||--o{ favoritos : "marca"
+    filmes ||--o{ favoritos : "é marcado em"
 ```
 
 ## Regras de integridade
-- `profiles.id` referencia `auth.users(id)`.
-- `profiles.role` só aceita `admin` ou `usuario` (padrão `usuario`).
-- `reviews.nota` entre 1 e 5; `status` só `visivel` ou `oculta`.
-- `reviews`: única por `(user_id, movie_id)`.
-- `favorites`: chave primária composta `(user_id, movie_id)`.
-- Excluir filme ou perfil apaga suas avaliações e favoritos (cascade).
+- `perfis.user_id` referencia `auth.users(id)` e é único (`on delete cascade`).
+- `perfis.perfil` só aceita `admin` ou `usuario` (padrão `usuario`).
+- `filmes.id_genero` referencia `generos(id_genero)`; `ano_lancamento` e `duracao` (em minutos) são maiores que zero.
+- `avaliacoes.nota` entre 1 e 5.
+- `avaliacoes`: única por `(user_id, id_filme)` — um usuário avalia cada filme no máximo uma vez.
+- `favoritos`: único por `(user_id, id_filme)` — um usuário favorita cada filme no máximo uma vez.
+- `avaliacoes.user_id` e `favoritos.user_id` referenciam `perfis(user_id)`, não `auth.users(id)` diretamente.
+- Excluir filme apaga suas avaliações e favoritos (`on delete cascade`).
 - Não se exclui gênero que ainda tem filmes (`on delete restrict`).
+- A média das notas **não é coluna**: é calculada na tela, a partir das avaliações.
+- Não há `sinopse`, `poster_url` nem coluna `status` neste modelo.

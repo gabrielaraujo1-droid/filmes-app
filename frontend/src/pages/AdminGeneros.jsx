@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createGenre, deleteGenre, listGenres, updateGenre } from '../services/genres'
+import { listMovies } from '../services/movies'
 import { mensagemErro } from '../services/erros'
 import { Carregando, Erro, Vazio } from '../components/Estados'
 import Aviso from '../components/Aviso'
@@ -15,6 +16,9 @@ export default function AdminGeneros() {
   const [editId, setEditId] = useState(null) // null = criando; número = editando
   const [sucesso, setSucesso] = useState('')
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['genres', 'todos'], queryFn: () => listGenres() })
+  // Contagem de filmes por gênero (só visual: usa o mesmo listMovies do catálogo)
+  const filmes = useQuery({ queryKey: ['movies', ''], queryFn: () => listMovies() })
+  const contarFilmes = (idGenero) => (filmes.data ?? []).filter((f) => f.id_genero === idGenero).length
 
   // O mesmo formulário serve para criar e editar
   const salvar = useMutation({
@@ -44,7 +48,8 @@ export default function AdminGeneros() {
 
   return (
     <section>
-      <h1 className="mb-6 text-3xl font-extrabold">Gêneros</h1>
+      <h1 className="mb-1 text-3xl font-extrabold">Gêneros</h1>
+      <p className="mb-6 text-papel/70">Cada gênero mostra quantos filmes tem — assim dá pra ver de relance o que está em uso antes de editar ou excluir.</p>
       <Aviso onFechar={() => setSucesso('')}>{sucesso}</Aviso>
 
       <form onSubmit={handleSubmit} className="painel mb-6 space-y-3">
@@ -71,6 +76,9 @@ export default function AdminGeneros() {
           <li key={g.id_genero} className="painel flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:border-ouro-500/60">
             <div>
               <strong>{g.nome}</strong> {!g.ativo && <span className="ml-1 text-xs text-papel/50">(inativo)</span>}
+              <span className="ml-2 rounded-full bg-ouro-400/20 px-2 py-0.5 text-xs font-bold text-ouro-300">
+                {contarFilmes(g.id_genero)} {contarFilmes(g.id_genero) === 1 ? 'filme' : 'filmes'}
+              </span>
               {g.descricao && <p className="text-sm text-papel/60">{g.descricao}</p>}
             </div>
             <div className="flex gap-2">

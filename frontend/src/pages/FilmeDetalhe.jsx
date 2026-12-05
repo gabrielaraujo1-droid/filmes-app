@@ -10,6 +10,7 @@ import { Carregando, Erro } from '../components/Estados'
 import Aviso from '../components/Aviso'
 import Botao from '../components/Botao'
 import NotaMedia from '../components/NotaMedia'
+import { corClassificacao, gradienteGenero } from '../utils/visual'
 import CartaoAvaliacao from '../components/CartaoAvaliacao'
 import FormularioAvaliacao from '../components/FormularioAvaliacao'
 
@@ -61,13 +62,41 @@ export default function FilmeDetalhe() {
   if (filme.isLoading) return <Carregando />
   if (filme.error) return <Erro error={filme.error} onRetry={filme.refetch} />
   const f = filme.data
+  const classif = corClassificacao(f.classificacao)
+  const inicial = (f.titulo ?? '?').trim().charAt(0).toUpperCase()
 
   return (
     <article>
       <Link to="/filmes" className="text-sm text-ouro-300 underline">Voltar ao catálogo</Link>
 
+      {/* Pôster grande com o gradiente do gênero e a inicial do título */}
+      <div
+        className="mt-4 flex h-48 items-center justify-center rounded-xl shadow-lg shadow-black/40"
+        style={{ background: gradienteGenero(f.generos?.nome) }}
+        aria-hidden="true"
+      >
+        <span className="font-display text-8xl font-black text-white/90 drop-shadow-md">{inicial}</span>
+      </div>
+
       <header className="mb-6 mt-4 flex flex-wrap items-start justify-between gap-4">
         <div>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            {f.generos?.nome && (
+              <span className="rounded-full bg-ouro-400/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-ouro-300">
+                {f.generos.nome}
+              </span>
+            )}
+            <span
+              className="rounded-md px-2 py-0.5 text-xs font-bold"
+              style={{
+                backgroundColor: classif.fundo,
+                color: classif.texto,
+                border: classif.borda ? `1px solid ${classif.borda}` : 'none',
+              }}
+            >
+              {f.classificacao || 'Sem classificação'}
+            </span>
+          </div>
           <h1 className="text-4xl font-extrabold">{f.titulo}</h1>
           <p className="mt-1 text-papel/70">Direção de {f.diretor || 'não informado'}</p>
           <p className="mt-1 text-sm text-papel/60">

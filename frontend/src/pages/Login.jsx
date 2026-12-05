@@ -31,8 +31,12 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <form onSubmit={handleSubmit} className="painel entrada w-full max-w-sm space-y-4">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 px-4">
+      <div className="text-center">
+        <p className="font-display text-3xl font-extrabold text-ouro-400"><span className="text-ouro-300">★</span> Filmes App</p>
+        <p className="mt-2 text-papel/70">Sua sala de cinema pessoal. Entre para avaliar e favoritar.</p>
+      </div>
+      <form onSubmit={handleSubmit} className="painel-destaque entrada w-full max-w-sm space-y-4">
         <h1 className="text-3xl font-extrabold text-ouro-400">Entrar</h1>
         <Campo id="email" rotulo="E-mail" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Campo id="senha" rotulo="Senha" type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} />

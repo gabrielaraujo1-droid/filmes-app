@@ -1,8 +1,10 @@
 import { supabase } from './supabase'
 
+// filmes(*, generos(nome), avaliacoes(nota)): o cartão precisa das notas
+// para mostrar estrelas + média também na lista de favoritos
 export async function listFavorites(userId) {
   const { data, error } = await supabase
-    .from('favoritos').select('*, filmes(*, generos(nome))').eq('user_id', userId).order('created_at', { ascending: false })
+    .from('favoritos').select('*, filmes(*, generos(nome), avaliacoes(nota))').eq('user_id', userId).order('created_at', { ascending: false })
   if (error) throw error
   return data
 }
