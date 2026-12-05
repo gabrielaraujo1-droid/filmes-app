@@ -1,1 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;500;600&display=swap');
 @import "tailwindcss";
+
+/* Tokens do design (ver docs/design.md): veludo de cinema + ouro + papel de ingresso */
+@theme {
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Figtree', system-ui, sans-serif;
+  --color-veludo-950: #14090d;
+  --color-veludo-900: #1f0f15;
+  --color-veludo-800: #2e1720;
+  --color-veludo-700: #44212e;
+  --color-ouro-300: #ecc983;
+  --color-ouro-400: #e0b04f;
+  --color-ouro-500: #c9962f;
+  --color-papel: #f4ead8;
+  --color-tinta: #2a1a14;
+}
+
+body { background: var(--color-veludo-950); color: var(--color-papel); font-family: var(--font-sans); }
+h1, h2, h3 { font-family: var(--font-display); }
+
+/* Única animação automática: a abertura da página */
+@keyframes cortina { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.entrada { animation: cortina .45s ease-out both; }
+
+@layer components {
+  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ouro-400 disabled:pointer-events-none disabled:opacity-50; }
+  .btn-ouro { @apply bg-ouro-400 text-veludo-950 hover:bg-ouro-300 hover:shadow-lg hover:shadow-ouro-500/30; }
+  .btn-contorno { @apply border border-ouro-400/60 text-ouro-300 hover:border-ouro-400 hover:bg-veludo-800; }
+  .btn-perigo { @apply border border-red-400/60 text-red-300 hover:bg-red-950/60; }
+  .campo { @apply w-full rounded-lg border border-veludo-700 bg-veludo-900 px-3 py-2 text-papel transition focus:border-ouro-400 focus:outline-2 focus:outline-ouro-400/40; }
+  .rotulo { @apply mb-1 block text-sm font-medium text-papel/80; }
+  .painel { @apply rounded-xl border border-veludo-700 bg-veludo-900 p-5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
