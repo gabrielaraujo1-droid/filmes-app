@@ -113,9 +113,9 @@ export default function FilmeDetalhe() {
 
       <NotaMedia avaliacoes={lista} />
 
-      <section className="mt-8">
-        <h2 className="mb-3 text-2xl font-extrabold">{minha ? 'Sua avaliação' : 'Avalie este filme'}</h2>
-        {!minha || editando ? (
+      {(!minha || editando) && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-2xl font-extrabold">{editando ? 'Editar sua avaliação' : 'Avalie este filme'}</h2>
           <FormularioAvaliacao
             key={editando ? 'edicao' : 'novo'}
             notaInicial={minha?.nota}
@@ -125,22 +125,31 @@ export default function FilmeDetalhe() {
             erro={salvar.error && mensagemErro(salvar.error)}
             onCancelar={editando ? () => setEditando(false) : undefined}
           />
-        ) : (
-          <CartaoAvaliacao avaliacao={minha}>
-            <Botao variante="contorno" onClick={() => { setSucesso(''); setEditando(true) }}>Editar</Botao>
-            <Botao variante="perigo" onClick={handleExcluir} carregando={excluir.isPending} textoCarregando="Excluindo...">Excluir</Botao>
-          </CartaoAvaliacao>
-        )}
-        <Aviso tipo="erro">{excluir.error && mensagemErro(excluir.error)}</Aviso>
-      </section>
+        </section>
+      )}
 
       <section className="mt-8">
         <h2 className="mb-3 text-2xl font-extrabold">O que o público achou</h2>
         {avaliacoes.isLoading && <Carregando />}
         {avaliacoes.error && <Erro error={avaliacoes.error} onRetry={avaliacoes.refetch} />}
+        {!avaliacoes.isLoading && !avaliacoes.error && lista.length === 0 && (
+          <p className="text-papel/70">Ainda sem avaliações. Seja o primeiro a avaliar.</p>
+        )}
         <ul className="space-y-3">
-          {lista.map((a) => <li key={a.id_avaliacao}><CartaoAvaliacao avaliacao={a} /></li>)}
+          {lista.map((a) => (
+            <li key={a.id_avaliacao}>
+              {minha && a.id_avaliacao === minha.id_avaliacao ? (
+                <CartaoAvaliacao avaliacao={a}>
+                  <Botao variante="contorno" onClick={() => { setSucesso(''); setEditando(true) }}>Editar</Botao>
+                  <Botao variante="perigo" onClick={handleExcluir} carregando={excluir.isPending} textoCarregando="Excluindo...">Excluir</Botao>
+                </CartaoAvaliacao>
+              ) : (
+                <CartaoAvaliacao avaliacao={a} />
+              )}
+            </li>
+          ))}
         </ul>
+        <Aviso tipo="erro">{excluir.error && mensagemErro(excluir.error)}</Aviso>
       </section>
     </article>
   )
