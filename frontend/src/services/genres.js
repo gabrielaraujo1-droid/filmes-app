@@ -1,23 +1,21 @@
 import { supabase } from './supabase'
 
-export async function listGenres() {
-  const { data, error } = await supabase.from('genres').select('*').order('nome')
+export async function listGenres({ apenasAtivos = false } = {}) {
+  let q = supabase.from('generos').select('*').order('nome')
+  if (apenasAtivos) q = q.eq('ativo', true)
+  const { data, error } = await q
   if (error) throw error
   return data
 }
-
-export async function createGenre(nome) {
-  const { error } = await supabase.from('genres').insert({ nome })
+export async function createGenre(genero) {
+  const { error } = await supabase.from('generos').insert(genero)
   if (error) throw error
 }
-
-// .select().single() faz o erro aparecer se o banco (RLS) não deixar alterar a linha
-export async function updateGenre(id, nome) {
-  const { error } = await supabase.from('genres').update({ nome }).eq('id', id).select().single()
+export async function updateGenre(id, genero) {
+  const { error } = await supabase.from('generos').update(genero).eq('id_genero', id)
   if (error) throw error
 }
-
 export async function deleteGenre(id) {
-  const { error } = await supabase.from('genres').delete().eq('id', id)
+  const { error } = await supabase.from('generos').delete().eq('id_genero', id)
   if (error) throw error
 }
