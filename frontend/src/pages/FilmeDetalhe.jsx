@@ -8,6 +8,7 @@ import { addFavorite, listFavorites, removeFavorite } from '../services/favorite
 import { mensagemErro } from '../services/erros'
 import { Carregando, Erro } from '../components/Estados'
 import Aviso from '../components/Aviso'
+import Toast from '../components/Toast'
 import Botao from '../components/Botao'
 import NotaMedia from '../components/NotaMedia'
 import { corClassificacao, gradienteGenero } from '../utils/visual'
@@ -108,7 +109,7 @@ export default function FilmeDetalhe() {
         </Botao>
       </header>
 
-      <Aviso onFechar={() => setSucesso('')}>{sucesso}</Aviso>
+      <Toast mensagem={sucesso} onFechar={() => setSucesso('')} />
       <Aviso tipo="erro">{alternarFavorito.error && mensagemErro(alternarFavorito.error)}</Aviso>
 
       <NotaMedia avaliacoes={lista} />
