@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { mensagemErro } from '../services/erros'
+import Campo from '../components/Campo'
+import Botao from '../components/Botao'
+import Aviso from '../components/Aviso'
 
 export default function Login() {
   const { session, entrar } = useAuth()
@@ -31,16 +34,10 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center px-4">
       <form onSubmit={handleSubmit} className="painel entrada w-full max-w-sm space-y-4">
         <h1 className="text-3xl font-extrabold text-ouro-400">Entrar</h1>
-        <div>
-          <label htmlFor="email" className="rotulo">E-mail</label>
-          <input id="email" type="email" required className="campo" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="senha" className="rotulo">Senha</label>
-          <input id="senha" type="password" required className="campo" value={senha} onChange={(e) => setSenha(e.target.value)} />
-        </div>
-        {erro && <p role="alert" className="text-sm text-red-300">{erro}</p>}
-        <button type="submit" disabled={enviando} className="btn btn-ouro w-full">{enviando ? 'Entrando...' : 'Entrar'}</button>
+        <Campo id="email" rotulo="E-mail" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Campo id="senha" rotulo="Senha" type="password" required value={senha} onChange={(e) => setSenha(e.target.value)} />
+        <Aviso tipo="erro">{erro}</Aviso>
+        <Botao type="submit" carregando={enviando} textoCarregando="Entrando..." className="w-full">Entrar</Botao>
         <p className="text-center text-sm text-papel/70">
           Ainda não tem conta? <Link to="/cadastro" className="text-ouro-300 underline">Criar conta</Link>
         </p>

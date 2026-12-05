@@ -7,15 +7,18 @@ import { createReview, deleteReview, listReviewsByMovie, updateReview } from '..
 import { addFavorite, listFavorites, removeFavorite } from '../services/favorites'
 import { mensagemErro } from '../services/erros'
 import { Carregando, Erro } from '../components/Estados'
-import Estrelas from '../components/Estrelas'
+import Aviso from '../components/Aviso'
+import Botao from '../components/Botao'
+import NotaMedia from '../components/NotaMedia'
+import CartaoAvaliacao from '../components/CartaoAvaliacao'
+import FormularioAvaliacao from '../components/FormularioAvaliacao'
 
 export default function FilmeDetalhe() {
   const { id } = useParams()
   const { user } = useAuth()
   const qc = useQueryClient()
-  const [nota, setNota] = useState(5)
-  const [comentario, setComentario] = useState('')
   const [editando, setEditando] = useState(false)
+  const [sucesso, setSucesso] = useState('')
 
   const filme = useQuery({ queryKey: ['movie', id], queryFn: () => getMovie(id) })
   const avaliacoes = useQuery({ queryKey: ['reviews', id], queryFn: () => listReviewsByMovie(id) })
@@ -23,20 +26,14 @@ export default function FilmeDetalhe() {
 
   const lista = avaliacoes.data ?? []
   const minha = lista.find((a) => a.user_id === user.id)
-  // A média NÃO é coluna: é calculada aqui, a partir das avaliações buscadas
-  const media = lista.length ? lista.reduce((soma, a) => soma + a.nota, 0) / lista.length : null
   const ehFavorito = favoritos.data?.some((f) => f.id_filme === Number(id))
 
   const salvar = useMutation({
-    mutationFn: () =>
+    mutationFn: ({ nota, comentario }) =>
       minha
-        ? updateReview(minha.id_avaliacao, { nota, comentario: comentario.trim() })
-        : createReview({ id_filme: Number(id), user_id: user.id, nota, comentario: comentario.trim() }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['reviews', id] }) // recarrega a lista depois de gravar
-      setEditando(false)
-      setComentario('')
-    },
+        ? updateReview(minha.id_avaliacao, { nota, comentario })
+        : createReview({ id_filme: Number(id), user_id: user.id, nota, comentario }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['reviews', id] }); setEditando(false) },
   })
   const excluir = useMutation({
     mutationFn: () => deleteReview(minha.id_avaliacao),
@@ -47,13 +44,18 @@ export default function FilmeDetalhe() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['favorites', user.id] }),
   })
 
-  function iniciarEdicao() {
-    setNota(minha.nota)
-    setComentario(minha.comentario ?? '')
-    setEditando(true)
+  function handleSalvar(dados) {
+    setSucesso('')
+    salvar.mutate(dados, { onSuccess: () => setSucesso(minha ? 'Avaliação atualizada com sucesso.' : 'Avaliação publicada com sucesso.') })
   }
   function handleExcluir() {
-    if (window.confirm('Excluir a sua avaliação?')) excluir.mutate()
+    if (!window.confirm('Excluir a sua avaliação?')) return
+    setSucesso('')
+    excluir.mutate(undefined, { onSuccess: () => setSucesso('Avaliação excluída.') })
+  }
+  function handleFavorito() {
+    setSucesso('')
+    alternarFavorito.mutate(undefined, { onSuccess: () => setSucesso(ehFavorito ? 'Filme removido dos favoritos.' : 'Filme adicionado aos favoritos.') })
   }
 
   if (filme.isLoading) return <Carregando />
@@ -64,7 +66,7 @@ export default function FilmeDetalhe() {
     <article>
       <Link to="/filmes" className="text-sm text-ouro-300 underline">Voltar ao catálogo</Link>
 
-      <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-6 mt-4 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-4xl font-extrabold">{f.titulo}</h1>
           <p className="mt-1 text-papel/70">Direção de {f.diretor || 'não informado'}</p>
@@ -72,59 +74,35 @@ export default function FilmeDetalhe() {
             {f.generos?.nome}, {f.ano_lancamento}{f.duracao ? `, ${f.duracao} min` : ''}, classificação {f.classificacao || 'não informada'}
           </p>
         </div>
-        <button
-          onClick={() => alternarFavorito.mutate()}
-          disabled={alternarFavorito.isPending || favoritos.isLoading}
-          aria-pressed={!!ehFavorito}
-          className={`btn ${ehFavorito ? 'btn-ouro' : 'btn-contorno'}`}
-        >
+        <Botao variante={ehFavorito ? 'ouro' : 'contorno'} onClick={handleFavorito} carregando={alternarFavorito.isPending} textoCarregando="Aguarde..." disabled={favoritos.isLoading} aria-pressed={!!ehFavorito}>
           {ehFavorito ? '★ Nos favoritos' : '☆ Favoritar'}
-        </button>
+        </Botao>
       </header>
-      {alternarFavorito.error && <p role="alert" className="mt-2 text-sm text-red-300">{mensagemErro(alternarFavorito.error)}</p>}
 
-      <div className="painel mt-6 flex items-center gap-4">
-        {media === null ? (
-          <p className="text-papel/70">Ainda sem avaliações. Seja o primeiro a avaliar.</p>
-        ) : (
-          <>
-            <span className="font-display text-5xl font-extrabold text-ouro-400">{media.toFixed(1)}</span>
-            <div><Estrelas nota={media} /><p className="text-sm text-papel/60">{lista.length} {lista.length === 1 ? 'avaliação' : 'avaliações'}</p></div>
-          </>
-        )}
-      </div>
+      <Aviso onFechar={() => setSucesso('')}>{sucesso}</Aviso>
+      <Aviso tipo="erro">{alternarFavorito.error && mensagemErro(alternarFavorito.error)}</Aviso>
+
+      <NotaMedia avaliacoes={lista} />
 
       <section className="mt-8">
         <h2 className="mb-3 text-2xl font-extrabold">{minha ? 'Sua avaliação' : 'Avalie este filme'}</h2>
-        {(!minha || editando) ? (
-          <form onSubmit={(e) => { e.preventDefault(); salvar.mutate() }} className="painel space-y-3">
-            <div>
-              <label htmlFor="nota" className="rotulo">Nota</label>
-              <select id="nota" className="campo max-w-40" value={nota} onChange={(e) => setNota(Number(e.target.value))}>
-                {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} {n === 1 ? 'estrela' : 'estrelas'}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="comentario" className="rotulo">Comentário</label>
-              <textarea id="comentario" rows={3} className="campo" value={comentario} onChange={(e) => setComentario(e.target.value)} />
-            </div>
-            {salvar.error && <p role="alert" className="text-sm text-red-300">{mensagemErro(salvar.error)}</p>}
-            <div className="flex gap-2">
-              <button type="submit" disabled={salvar.isPending} className="btn btn-ouro">{salvar.isPending ? 'Salvando...' : 'Salvar avaliação'}</button>
-              {editando && <button type="button" onClick={() => setEditando(false)} className="btn btn-contorno">Cancelar</button>}
-            </div>
-          </form>
+        {!minha || editando ? (
+          <FormularioAvaliacao
+            key={editando ? 'edicao' : 'novo'}
+            notaInicial={minha?.nota}
+            comentarioInicial={minha?.comentario ?? ''}
+            onSalvar={handleSalvar}
+            salvando={salvar.isPending}
+            erro={salvar.error && mensagemErro(salvar.error)}
+            onCancelar={editando ? () => setEditando(false) : undefined}
+          />
         ) : (
-          <div className="painel">
-            <Estrelas nota={minha.nota} />
-            <p className="mt-2">{minha.comentario || 'Sem comentário.'}</p>
-            <div className="mt-3 flex gap-2">
-              <button onClick={iniciarEdicao} className="btn btn-contorno">Editar</button>
-              <button onClick={handleExcluir} disabled={excluir.isPending} className="btn btn-perigo">Excluir</button>
-            </div>
-            {excluir.error && <p role="alert" className="mt-2 text-sm text-red-300">{mensagemErro(excluir.error)}</p>}
-          </div>
+          <CartaoAvaliacao avaliacao={minha}>
+            <Botao variante="contorno" onClick={() => { setSucesso(''); setEditando(true) }}>Editar</Botao>
+            <Botao variante="perigo" onClick={handleExcluir} carregando={excluir.isPending} textoCarregando="Excluindo...">Excluir</Botao>
+          </CartaoAvaliacao>
         )}
+        <Aviso tipo="erro">{excluir.error && mensagemErro(excluir.error)}</Aviso>
       </section>
 
       <section className="mt-8">
@@ -132,15 +110,7 @@ export default function FilmeDetalhe() {
         {avaliacoes.isLoading && <Carregando />}
         {avaliacoes.error && <Erro error={avaliacoes.error} onRetry={avaliacoes.refetch} />}
         <ul className="space-y-3">
-          {lista.map((a) => (
-            <li key={a.id_avaliacao} className="painel transition-colors hover:border-ouro-500/60">
-              <div className="flex items-center justify-between gap-2">
-                <strong>{a.perfis?.nome ?? 'Usuário'}</strong>
-                <Estrelas nota={a.nota} />
-              </div>
-              {a.comentario && <p className="mt-2 text-papel/80">{a.comentario}</p>}
-            </li>
-          ))}
+          {lista.map((a) => <li key={a.id_avaliacao}><CartaoAvaliacao avaliacao={a} /></li>)}
         </ul>
       </section>
     </article>

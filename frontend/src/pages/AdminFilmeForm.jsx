@@ -5,6 +5,9 @@ import { createMovie, getMovie, updateMovie } from '../services/movies'
 import { listGenres } from '../services/genres'
 import { mensagemErro } from '../services/erros'
 import { Carregando, Erro } from '../components/Estados'
+import Aviso from '../components/Aviso'
+import Botao from '../components/Botao'
+import Campo from '../components/Campo'
 
 const CLASSIFICACOES = ['Livre', '10', '12', '14', '16', '18']
 
@@ -34,7 +37,12 @@ function FormFilme({ id, inicial }) {
 
   const salvar = useMutation({
     mutationFn: (dados) => (id ? updateMovie(id, dados) : createMovie(dados)),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['movies'] }); qc.invalidateQueries({ queryKey: ['movie'] }); navigate('/admin/filmes') },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['movies'] })
+      qc.invalidateQueries({ queryKey: ['movie'] })
+      // Volta para a lista levando a mensagem de sucesso
+      navigate('/admin/filmes', { state: { sucesso: id ? 'Filme atualizado com sucesso.' : 'Filme criado com sucesso.' } })
+    },
   })
 
   function handleSubmit(e) {
@@ -52,39 +60,21 @@ function FormFilme({ id, inicial }) {
       <Link to="/admin/filmes" className="text-sm text-ouro-300 underline">Voltar</Link>
       <h1 className="mb-6 mt-3 text-3xl font-extrabold">{id ? 'Editar filme' : 'Novo filme'}</h1>
       <form onSubmit={handleSubmit} className="painel space-y-4">
-        <div>
-          <label htmlFor="titulo" className="rotulo">Título</label>
-          <input id="titulo" name="titulo" required className="campo" value={form.titulo} onChange={handleChange} />
-        </div>
-        <div>
-          <label htmlFor="diretor" className="rotulo">Diretor</label>
-          <input id="diretor" name="diretor" className="campo" value={form.diretor} onChange={handleChange} />
-        </div>
-        <div>
-          <label htmlFor="id_genero" className="rotulo">Gênero</label>
-          <select id="id_genero" name="id_genero" required className="campo" value={form.id_genero} onChange={handleChange}>
-            <option value="">Selecione...</option>
-            {generos.data?.map((g) => <option key={g.id_genero} value={g.id_genero}>{g.nome}</option>)}
-          </select>
-        </div>
+        <Campo id="titulo" name="titulo" rotulo="Título" required value={form.titulo} onChange={handleChange} />
+        <Campo id="diretor" name="diretor" rotulo="Diretor" value={form.diretor} onChange={handleChange} />
+        <Campo id="id_genero" name="id_genero" rotulo="Gênero" as="select" required value={form.id_genero} onChange={handleChange}>
+          <option value="">Selecione...</option>
+          {generos.data?.map((g) => <option key={g.id_genero} value={g.id_genero}>{g.nome}</option>)}
+        </Campo>
         <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label htmlFor="ano" className="rotulo">Ano</label>
-            <input id="ano" name="ano_lancamento" type="number" min="1" className="campo" value={form.ano_lancamento} onChange={handleChange} />
-          </div>
-          <div>
-            <label htmlFor="duracao" className="rotulo">Duração (min)</label>
-            <input id="duracao" name="duracao" type="number" min="1" className="campo" value={form.duracao} onChange={handleChange} />
-          </div>
-          <div>
-            <label htmlFor="classificacao" className="rotulo">Classificação</label>
-            <select id="classificacao" name="classificacao" className="campo" value={form.classificacao} onChange={handleChange}>
-              {CLASSIFICACOES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </div>
+          <Campo id="ano" name="ano_lancamento" rotulo="Ano" type="number" min="1" value={form.ano_lancamento} onChange={handleChange} />
+          <Campo id="duracao" name="duracao" rotulo="Duração (min)" type="number" min="1" value={form.duracao} onChange={handleChange} />
+          <Campo id="classificacao" name="classificacao" rotulo="Classificação" as="select" value={form.classificacao} onChange={handleChange}>
+            {CLASSIFICACOES.map((c) => <option key={c}>{c}</option>)}
+          </Campo>
         </div>
-        {(erro || salvar.error) && <p role="alert" className="text-sm text-red-300">{erro || mensagemErro(salvar.error)}</p>}
-        <button type="submit" disabled={salvar.isPending} className="btn btn-ouro">{salvar.isPending ? 'Salvando...' : 'Salvar filme'}</button>
+        <Aviso tipo="erro">{erro || (salvar.error && mensagemErro(salvar.error))}</Aviso>
+        <Botao type="submit" carregando={salvar.isPending}>Salvar filme</Botao>
       </form>
     </section>
   )

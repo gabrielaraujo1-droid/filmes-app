@@ -1,0 +1,14 @@
+ALUNO:
+SEU NOME COMPLETO
+
+PROJETO:
+Aplicativo de Avaliação de Filmes
+
+URL DA APLICAÇÃO PUBLICADA:
+https://filmes-app-alpha.vercel.app
+
+REPOSITÓRIO GITHUB:
+https://github.com/gabrielaraujo1-droid/filmes-app
+
+VÍDEO NO YOUTUBE — NÃO LISTADO:
+https://youtu.be/COLE-AQUI
