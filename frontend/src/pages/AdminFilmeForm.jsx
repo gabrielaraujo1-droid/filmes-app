@@ -1,165 +1,90 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createMovie, getMovie, updateMovie } from '../services/movies'
 import { listGenres } from '../services/genres'
-import { getMovie, createMovie, updateMovie } from '../services/movies'
 import { mensagemErro } from '../services/erros'
-import Campo from '../components/Campo'
-import CampoSelect from '../components/CampoSelect'
-import CampoTextarea from '../components/CampoTextarea'
-import Botao from '../components/Botao'
-import { Carregando, ErroMsg, Vazio, Mensagem } from '../components/Estados'
+import { Carregando, Erro } from '../components/Estados'
 
-// Esta página atende DUAS rotas: /admin/filmes/novo (sem id) e
-// /admin/filmes/:id/editar (com id). Se há id, buscamos o filme para preencher.
+const CLASSIFICACOES = ['Livre', '10', '12', '14', '16', '18']
+
+// Página: carrega o filme (se for edição) e só então mostra o formulário
 export default function AdminFilmeForm() {
-  const { id } = useParams()
-  const generos = useQuery({ queryKey: ['genres'], queryFn: listGenres })
-  const filme = useQuery({
-    queryKey: ['movie', id],
-    queryFn: () => getMovie(id),
-    enabled: Boolean(id), // sem id (criando), não busca nada
-  })
-
-  if (generos.isLoading || filme.isLoading) return <Carregando />
-  if (generos.error) return <ErroMsg error={generos.error} onRetry={generos.refetch} />
-  if (filme.error) return <ErroMsg error={filme.error} onRetry={filme.refetch} />
-  if (id && !filme.data) return <Vazio titulo="Filme não encontrado" />
-  if (generos.data.length === 0) {
-    return (
-      <Vazio titulo="Cadastre um gênero antes de criar filmes">
-        <Link to="/admin/generos" className="text-indigo-600 underline">
-          Ir para Gêneros
-        </Link>
-      </Vazio>
-    )
-  }
-
-  // Os dados já chegaram: o formulário nasce com os valores iniciais certos
-  return <Formulario filme={filme.data ?? null} generos={generos.data} />
+  const { id } = useParams() // undefined em /admin/filmes/novo
+  const filme = useQuery({ queryKey: ['movie', id], queryFn: () => getMovie(id), enabled: !!id })
+  if (id && filme.isLoading) return <Carregando />
+  if (id && filme.error) return <Erro error={filme.error} onRetry={filme.refetch} />
+  return <FormFilme id={id} inicial={filme.data} />
 }
 
-function Formulario({ filme, generos }) {
+function FormFilme({ id, inicial }) {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
-
-  // Formulário controlado: um state por campo
-  const [titulo, setTitulo] = useState(filme?.titulo ?? '')
-  const [genreId, setGenreId] = useState(filme?.genre_id ?? '')
-  const [ano, setAno] = useState(filme?.ano_lancamento ?? '')
-  const [duracao, setDuracao] = useState(filme?.duracao_min ?? '')
-  const [poster, setPoster] = useState(filme?.poster_url ?? '')
-  const [sinopse, setSinopse] = useState(filme?.sinopse ?? '')
+  const qc = useQueryClient()
+  const generos = useQuery({ queryKey: ['genres', 'todos'], queryFn: () => listGenres() })
   const [erro, setErro] = useState('')
+  const [form, setForm] = useState({
+    titulo: inicial?.titulo ?? '',
+    diretor: inicial?.diretor ?? '',
+    id_genero: inicial?.id_genero ?? '',
+    ano_lancamento: inicial?.ano_lancamento ?? '',
+    duracao: inicial?.duracao ?? '',
+    classificacao: inicial?.classificacao ?? 'Livre',
+  })
+  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
   const salvar = useMutation({
-    mutationFn: () => {
-      // Campo vazio vira null no banco; número vira number
-      const dados = {
-        titulo: titulo.trim(),
-        genre_id: genreId,
-        ano_lancamento: ano === '' ? null : Number(ano),
-        duracao_min: duracao === '' ? null : Number(duracao),
-        poster_url: poster.trim() || null,
-        sinopse: sinopse.trim() || null,
-      }
-      return filme ? updateMovie(filme.id, dados) : createMovie(dados)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['movies'] })
-      queryClient.invalidateQueries({ queryKey: ['movie'] })
-      queryClient.invalidateQueries({ queryKey: ['favorites'] })
-      navigate('/admin/filmes', {
-        state: { sucesso: filme ? 'Filme atualizado.' : 'Filme cadastrado.' },
-      })
-    },
-    onError: (e) => setErro(mensagemErro(e)),
+    mutationFn: (dados) => (id ? updateMovie(id, dados) : createMovie(dados)),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['movies'] }); qc.invalidateQueries({ queryKey: ['movie'] }); navigate('/admin/filmes') },
   })
 
   function handleSubmit(e) {
     e.preventDefault()
     setErro('')
-    salvar.mutate()
+    const ano = form.ano_lancamento === '' ? null : Number(form.ano_lancamento)
+    const duracao = form.duracao === '' ? null : Number(form.duracao)
+    if (!form.id_genero) return setErro('Escolha um gênero.')
+    if ((ano !== null && ano <= 0) || (duracao !== null && duracao <= 0)) return setErro('Ano e duração precisam ser números positivos.')
+    salvar.mutate({ titulo: form.titulo.trim(), diretor: form.diretor.trim(), id_genero: Number(form.id_genero), ano_lancamento: ano, duracao, classificacao: form.classificacao })
   }
 
   return (
-    <section className="max-w-xl space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">
-        {filme ? 'Editar filme' : 'Novo filme'}
-      </h1>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <Campo
-          label="Título"
-          id="titulo"
-          required
-          value={titulo}
-          onChange={(e) => setTitulo(e.target.value)}
-        />
-
-        <CampoSelect
-          label="Gênero"
-          id="genero"
-          required
-          value={genreId}
-          onChange={(e) => setGenreId(e.target.value)}
-        >
-          <option value="">Escolha um gênero...</option>
-          {generos.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.nome}
-            </option>
-          ))}
-        </CampoSelect>
-
-        <div className="grid grid-cols-2 gap-4">
-          <Campo
-            label="Ano de lançamento"
-            id="ano"
-            type="number"
-            min="1"
-            value={ano}
-            onChange={(e) => setAno(e.target.value)}
-          />
-          <Campo
-            label="Duração (minutos)"
-            id="duracao"
-            type="number"
-            min="1"
-            value={duracao}
-            onChange={(e) => setDuracao(e.target.value)}
-          />
+    <section className="max-w-xl">
+      <Link to="/admin/filmes" className="text-sm text-ouro-300 underline">Voltar</Link>
+      <h1 className="mb-6 mt-3 text-3xl font-extrabold">{id ? 'Editar filme' : 'Novo filme'}</h1>
+      <form onSubmit={handleSubmit} className="painel space-y-4">
+        <div>
+          <label htmlFor="titulo" className="rotulo">Título</label>
+          <input id="titulo" name="titulo" required className="campo" value={form.titulo} onChange={handleChange} />
         </div>
-
-        <Campo
-          label="Link do pôster (opcional)"
-          id="poster"
-          type="url"
-          placeholder="https://..."
-          value={poster}
-          onChange={(e) => setPoster(e.target.value)}
-        />
-
-        <CampoTextarea
-          label="Sinopse (opcional)"
-          id="sinopse"
-          value={sinopse}
-          onChange={(e) => setSinopse(e.target.value)}
-        />
-
-        {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
-
-        <div className="flex gap-2">
-          <Botao type="submit" disabled={salvar.isPending}>
-            {salvar.isPending ? 'Salvando...' : 'Salvar filme'}
-          </Botao>
-          <Link
-            to="/admin/filmes"
-            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Cancelar
-          </Link>
+        <div>
+          <label htmlFor="diretor" className="rotulo">Diretor</label>
+          <input id="diretor" name="diretor" className="campo" value={form.diretor} onChange={handleChange} />
         </div>
+        <div>
+          <label htmlFor="id_genero" className="rotulo">Gênero</label>
+          <select id="id_genero" name="id_genero" required className="campo" value={form.id_genero} onChange={handleChange}>
+            <option value="">Selecione...</option>
+            {generos.data?.map((g) => <option key={g.id_genero} value={g.id_genero}>{g.nome}</option>)}
+          </select>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label htmlFor="ano" className="rotulo">Ano</label>
+            <input id="ano" name="ano_lancamento" type="number" min="1" className="campo" value={form.ano_lancamento} onChange={handleChange} />
+          </div>
+          <div>
+            <label htmlFor="duracao" className="rotulo">Duração (min)</label>
+            <input id="duracao" name="duracao" type="number" min="1" className="campo" value={form.duracao} onChange={handleChange} />
+          </div>
+          <div>
+            <label htmlFor="classificacao" className="rotulo">Classificação</label>
+            <select id="classificacao" name="classificacao" className="campo" value={form.classificacao} onChange={handleChange}>
+              {CLASSIFICACOES.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+        {(erro || salvar.error) && <p role="alert" className="text-sm text-red-300">{erro || mensagemErro(salvar.error)}</p>}
+        <button type="submit" disabled={salvar.isPending} className="btn btn-ouro">{salvar.isPending ? 'Salvando...' : 'Salvar filme'}</button>
       </form>
     </section>
   )

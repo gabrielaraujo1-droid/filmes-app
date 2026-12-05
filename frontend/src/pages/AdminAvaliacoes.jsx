@@ -1,91 +1,45 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { listAllReviews, setReviewStatus } from '../services/reviews'
+import { deleteReview, listAllReviews } from '../services/reviews'
 import { mensagemErro } from '../services/erros'
-import Botao from '../components/Botao'
+import { Carregando, Erro, Vazio } from '../components/Estados'
 import Estrelas from '../components/Estrelas'
-import { Carregando, ErroMsg, Vazio, Mensagem } from '../components/Estados'
 
-// Moderação: o admin vê TODAS as avaliações e oculta ou reexibe.
-// Moderar = mudar o status; nada é apagado.
+// Moderação = excluir a avaliação inadequada (a RLS só permite ao admin apagar as de outros)
 export default function AdminAvaliacoes() {
-  const queryClient = useQueryClient()
-  const [mensagem, setMensagem] = useState(null)
-
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['admin-reviews'],
-    queryFn: listAllReviews,
+  const qc = useQueryClient()
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['reviews', 'todas'], queryFn: listAllReviews })
+  const excluir = useMutation({
+    mutationFn: deleteReview,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reviews'] }),
   })
 
-  const alterar = useMutation({
-    mutationFn: ({ id, status }) => setReviewStatus(id, status),
-    onSuccess: (_dados, { status }) => {
-      setMensagem({
-        tipo: 'sucesso',
-        texto: status === 'oculta' ? 'Avaliação ocultada.' : 'Avaliação reexibida.',
-      })
-      queryClient.invalidateQueries({ queryKey: ['admin-reviews'] })
-      queryClient.invalidateQueries({ queryKey: ['reviews'] })
-      queryClient.invalidateQueries({ queryKey: ['movies'] })
-      queryClient.invalidateQueries({ queryKey: ['favorites'] })
-    },
-    onError: (e) => setMensagem({ tipo: 'erro', texto: mensagemErro(e) }),
-  })
-
-  function handleAlterar(avaliacao) {
-    setMensagem(null)
-    const novoStatus = avaliacao.status === 'visivel' ? 'oculta' : 'visivel'
-    alterar.mutate({ id: avaliacao.id, status: novoStatus })
+  function handleExcluir(a) {
+    if (window.confirm(`Excluir a avaliação de ${a.perfis?.nome ?? 'usuário'}? Esta ação não pode ser desfeita.`)) excluir.mutate(a.id_avaliacao)
   }
 
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Moderação de avaliações</h1>
-
-      {mensagem && <Mensagem tipo={mensagem.tipo}>{mensagem.texto}</Mensagem>}
-
-      {isLoading && <Carregando texto="Carregando avaliações..." />}
-      {error && <ErroMsg error={error} onRetry={refetch} />}
-
-      {data && data.length === 0 && <Vazio titulo="Nenhuma avaliação ainda" />}
-
-      {data && data.length > 0 && (
-        <ul className="space-y-3">
-          {data.map((a) => (
-            <li key={a.id} className="rounded border border-slate-200 bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to={`/filmes/${a.movie_id}`}
-                    className="font-semibold text-indigo-600 underline"
-                  >
-                    {a.movies?.titulo ?? 'Filme removido'}
-                  </Link>
-                  <span className="text-sm text-slate-500">por {a.profiles?.nome ?? 'Usuário'}</span>
-                  <Estrelas nota={a.nota} />
-                  {a.status === 'oculta' && (
-                    <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
-                      oculta
-                    </span>
-                  )}
-                </div>
-                <Botao
-                  variante={a.status === 'visivel' ? 'perigo' : 'secundario'}
-                  onClick={() => handleAlterar(a)}
-                  disabled={alterar.isPending}
-                >
-                  {a.status === 'visivel' ? 'Ocultar' : 'Reexibir'}
-                </Botao>
+    <section>
+      <h1 className="mb-6 text-3xl font-extrabold">Moderação de avaliações</h1>
+      {isLoading && <Carregando />}
+      {error && <Erro error={error} onRetry={refetch} />}
+      {data?.length === 0 && <Vazio>Nenhuma avaliação para moderar.</Vazio>}
+      {excluir.error && <p role="alert" className="mb-3 text-sm text-red-300">{mensagemErro(excluir.error)}</p>}
+      <ul className="space-y-3">
+        {data?.map((a) => (
+          <li key={a.id_avaliacao} className="painel transition-colors hover:border-ouro-500/60">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <Link to={`/filmes/${a.id_filme}`} className="font-bold text-ouro-300 underline">{a.filmes?.titulo}</Link>
+                <span className="text-sm text-papel/60"> por {a.perfis?.nome ?? 'usuário'}</span>
               </div>
-              {a.comentario && <p className="mt-2 text-slate-700">{a.comentario}</p>}
-              <p className="mt-1 text-xs text-slate-500">
-                {new Date(a.created_at).toLocaleDateString('pt-BR')}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+              <Estrelas nota={a.nota} />
+            </div>
+            <p className="mt-2 text-papel/80">{a.comentario || 'Sem comentário.'}</p>
+            <button onClick={() => handleExcluir(a)} disabled={excluir.isPending} className="btn btn-perigo mt-3">Excluir avaliação</button>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

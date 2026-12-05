@@ -1,139 +1,79 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { listGenres, createGenre, updateGenre, deleteGenre } from '../services/genres'
+import { createGenre, deleteGenre, listGenres, updateGenre } from '../services/genres'
 import { mensagemErro } from '../services/erros'
-import Campo from '../components/Campo'
-import Botao from '../components/Botao'
-import { Carregando, ErroMsg, Vazio, Mensagem } from '../components/Estados'
+import { Carregando, Erro, Vazio } from '../components/Estados'
 
-// CRUD de gêneros. UM formulário serve para criar e editar:
-// "editandoId" vazio = criando; com id = editando aquele gênero.
+const VAZIO = { nome: '', descricao: '', ativo: true }
+
 export default function AdminGeneros() {
-  const queryClient = useQueryClient()
-  const { data: generos, isLoading, error, refetch } = useQuery({
-    queryKey: ['genres'],
-    queryFn: listGenres,
-  })
+  const qc = useQueryClient()
+  const [form, setForm] = useState(VAZIO)
+  const [editId, setEditId] = useState(null) // null = criando; número = editando
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['genres', 'todos'], queryFn: () => listGenres() })
 
-  const [nome, setNome] = useState('')
-  const [editandoId, setEditandoId] = useState(null)
-  const [mensagem, setMensagem] = useState(null)
-
-  function limparFormulario() {
-    setNome('')
-    setEditandoId(null)
-  }
-
-  // Depois de gravar, invalidamos as consultas: o useQuery busca de novo sozinho
-  function atualizarListas() {
-    queryClient.invalidateQueries({ queryKey: ['genres'] })
-    queryClient.invalidateQueries({ queryKey: ['movies'] })
-  }
-
+  // O mesmo formulário serve para criar e editar
   const salvar = useMutation({
-    mutationFn: ({ id, nome }) => (id ? updateGenre(id, nome) : createGenre(nome)),
-    onSuccess: (_dados, { id }) => {
-      setMensagem({ tipo: 'sucesso', texto: id ? 'Gênero atualizado.' : 'Gênero criado.' })
-      limparFormulario()
-      atualizarListas()
+    mutationFn: () => {
+      const g = { nome: form.nome.trim(), descricao: form.descricao.trim(), ativo: form.ativo }
+      return editId ? updateGenre(editId, g) : createGenre(g)
     },
-    onError: (e) => {
-      const texto = e.code === '23505' ? 'Já existe um gênero com esse nome.' : mensagemErro(e)
-      setMensagem({ tipo: 'erro', texto })
-    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['genres'] }); cancelar() },
   })
-
   const excluir = useMutation({
-    mutationFn: (genero) => deleteGenre(genero.id),
-    onSuccess: () => {
-      setMensagem({ tipo: 'sucesso', texto: 'Gênero excluído.' })
-      limparFormulario()
-      atualizarListas()
-    },
-    onError: (e) => {
-      // 23503 = o banco recusou porque ainda existem filmes nesse gênero
-      const texto =
-        e.code === '23503'
-          ? 'Este gênero ainda tem filmes. Mude ou exclua esses filmes antes.'
-          : mensagemErro(e)
-      setMensagem({ tipo: 'erro', texto })
-    },
+    mutationFn: deleteGenre,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['genres'] }),
   })
 
-  function handleSubmit(e) {
-    e.preventDefault()
-    setMensagem(null)
-    salvar.mutate({ id: editandoId, nome: nome.trim() })
+  function cancelar() { setForm(VAZIO); setEditId(null) }
+  function editar(g) { setEditId(g.id_genero); setForm({ nome: g.nome, descricao: g.descricao ?? '', ativo: g.ativo }) }
+  function handleExcluir(g) {
+    if (window.confirm(`Excluir o gênero "${g.nome}"?`)) excluir.mutate(g.id_genero)
   }
-
-  function handleEditar(genero) {
-    setEditandoId(genero.id)
-    setNome(genero.nome)
-    setMensagem(null)
-  }
-
-  function handleExcluir(genero) {
-    if (!window.confirm(`Excluir o gênero "${genero.nome}"?`)) return
-    setMensagem(null)
-    excluir.mutate(genero)
-  }
-
-  const ocupado = salvar.isPending || excluir.isPending
 
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Gêneros</h1>
+    <section>
+      <h1 className="mb-6 text-3xl font-extrabold">Gêneros</h1>
 
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-wrap items-end gap-3 rounded border border-slate-200 bg-white p-4"
-      >
-        <div className="min-w-48 flex-1">
-          <Campo
-            label={editandoId ? 'Editar gênero' : 'Novo gênero'}
-            id="nome-genero"
-            required
-            maxLength={60}
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-          />
+      <form onSubmit={(e) => { e.preventDefault(); salvar.mutate() }} className="painel mb-6 space-y-3">
+        <h2 className="text-xl font-extrabold">{editId ? 'Editar gênero' : 'Novo gênero'}</h2>
+        <div>
+          <label htmlFor="g-nome" className="rotulo">Nome</label>
+          <input id="g-nome" required className="campo" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
         </div>
-        <Botao type="submit" disabled={ocupado}>
-          {salvar.isPending ? 'Salvando...' : editandoId ? 'Salvar' : 'Adicionar'}
-        </Botao>
-        {editandoId && (
-          <Botao variante="secundario" onClick={limparFormulario} disabled={ocupado}>
-            Cancelar
-          </Botao>
-        )}
+        <div>
+          <label htmlFor="g-desc" className="rotulo">Descrição</label>
+          <input id="g-desc" className="campo" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} className="size-4 accent-ouro-400" />
+          Ativo (aparece no filtro do catálogo)
+        </label>
+        {salvar.error && <p role="alert" className="text-sm text-red-300">{mensagemErro(salvar.error)}</p>}
+        <div className="flex gap-2">
+          <button type="submit" disabled={salvar.isPending} className="btn btn-ouro">{salvar.isPending ? 'Salvando...' : editId ? 'Salvar alterações' : 'Adicionar gênero'}</button>
+          {editId && <button type="button" onClick={cancelar} className="btn btn-contorno">Cancelar</button>}
+        </div>
       </form>
 
-      {mensagem && <Mensagem tipo={mensagem.tipo}>{mensagem.texto}</Mensagem>}
-
-      {isLoading && <Carregando texto="Carregando gêneros..." />}
-      {error && <ErroMsg error={error} onRetry={refetch} />}
-
-      {generos && generos.length === 0 && (
-        <Vazio titulo="Nenhum gênero cadastrado">Use o campo acima para criar o primeiro.</Vazio>
-      )}
-
-      {generos && generos.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded border border-slate-200 bg-white">
-          {generos.map((g) => (
-            <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-              <span className="text-slate-900">{g.nome}</span>
-              <div className="flex gap-2">
-                <Botao variante="secundario" onClick={() => handleEditar(g)} disabled={ocupado}>
-                  Editar
-                </Botao>
-                <Botao variante="perigo" onClick={() => handleExcluir(g)} disabled={ocupado}>
-                  Excluir
-                </Botao>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {isLoading && <Carregando />}
+      {error && <Erro error={error} onRetry={refetch} />}
+      {data?.length === 0 && <Vazio>Nenhum gênero cadastrado. Use o formulário acima.</Vazio>}
+      {excluir.error && <p role="alert" className="mb-3 text-sm text-red-300">{mensagemErro(excluir.error)}</p>}
+      <ul className="space-y-2">
+        {data?.map((g) => (
+          <li key={g.id_genero} className="painel flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:border-ouro-500/60">
+            <div>
+              <strong>{g.nome}</strong> {!g.ativo && <span className="ml-1 text-xs text-papel/50">(inativo)</span>}
+              {g.descricao && <p className="text-sm text-papel/60">{g.descricao}</p>}
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => editar(g)} className="btn btn-contorno">Editar</button>
+              <button onClick={() => handleExcluir(g)} className="btn btn-perigo">Excluir</button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
