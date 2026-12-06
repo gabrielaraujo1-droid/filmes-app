@@ -1,5 +1,5 @@
 ALUNO:
-SEU NOME COMPLETO
+GABRIEL CHAVES ARAUJO
 
 PROJETO:
 Aplicativo de Avaliação de Filmes
@@ -11,4 +11,4 @@ REPOSITÓRIO GITHUB:
 https://github.com/gabrielaraujo1-droid/filmes-app
 
 VÍDEO NO YOUTUBE — NÃO LISTADO:
-https://youtu.be/COLE-AQUI
+https://youtu.be/5kxQh7ZR-xc
